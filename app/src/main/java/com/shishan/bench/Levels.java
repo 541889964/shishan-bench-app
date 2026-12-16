@@ -5,31 +5,35 @@ import android.content.Context;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
-/** 12 关题库：名称、难度、摘要、题面。 */
+/** 13 关题库：名称、难度、摘要、题面。 */
 public final class Levels {
 
-    public static final int COUNT = 12;
+    public static final int COUNT = 13;
 
     public static final String[] NAMES = {
             "分页页码", "满减门槛", "会员折扣", "金额累加",
             "运费缓存", "账单周期", "订单清洗", "余额互转",
-            "规则表达式", "商品去重", "报文解析", "订单报表"
+            "规则表达式", "商品去重", "报文解析", "订单报表",
+            "JSON 解析器"
     };
 
     public static final String[] TAGS = {
-            "差一错误 · 最后一页永远刷不出来",
-            "边界比较 · 刚好 199 元到底减不减",
-            "舍入方式 · 财务每天差几分钱",
-            "浮点精度 · 用 double 算钱的下场",
-            "缓存串味 · key 少个分隔符",
-            "日期加月 · 31 号到底去哪了",
-            "边遍历边删 · 熟悉的 CME",
-            "锁顺序 · 两个线程互等不撒手",
-            "递归爆栈 · 十万层括号",
-            "equals 缺失 · 去重三版没修好",
-            "正则贪婪 · 值被整段吞掉",
-            "综合病灶 · 四个坑一起踩"
+            "门店订单列表 · 分页数量和翻页内容都不对",
+            "满减试算 · 到了门槛反而不减、上一单折扣还会串",
+            "会员折扣 · double 截断，财务天天差几分",
+            "账单合计 · double 累加，越加越少",
+            "运费缓存 · HashMap key 撞车、缓存串味",
+            "账期日期 · 一个月按 30 天加",
+            "无效单清洗 · CME 被吞 + 下标删元素漏删",
+            "账户互转 · 嵌套锁死锁，线程全卡死",
+            "表达式求值 · 递归爆栈 + 结合性算错",
+            "商品去重 · equals 只比 sku、没做归一化",
+            "回调解析 · 贪婪正则 + 金额正则 + double 截断",
+            "订单报表 · 溢出/截断/少一页/边界/漏过滤 五连坑",
+            "配置中心 · 自研 JsonLite：递归爆栈 + 转义错乱 + 负数丢失 + 尾逗号放行 + 序列化不转义"
     };
+
+    public static final int[] CASES = {7, 10, 11, 12, 11, 10, 9, 8, 12, 8, 10, 10, 14};
 
     private Levels() {
     }
@@ -56,7 +60,7 @@ public final class Levels {
         return sb.toString();
     }
 
-    /** 读取关卡的原始题面（含规则、代码、用例）。 */
+    /** 读取关卡的原始文件（屎山源码，含交接说明与回归脚本）。 */
     public static String code(Context c, int lv) {
         try {
             InputStream in = c.getAssets().open("levels/lv" + lv + ".txt");
@@ -72,8 +76,6 @@ public final class Levels {
             return "// 题库读取失败: " + e.getMessage();
         }
     }
-
-    public static final int[] CASES = {7, 6, 8, 8, 7, 7, 6, 6, 7, 5, 5, 7};
 
     public static int caseCount(Context c, int lv) {
         return CASES[lv - 1];

@@ -91,7 +91,7 @@ public final class Store {
 
     public String ghOwner() { return s("gh_owner", ""); }
     public String ghRepo() { return s("gh_repo", "shishan-bench-runs"); }
-    public String ghBranch() { return s("gh_branch", "main"); }
+    public String ghBranch() { return s("gh_branch", ""); }
     public String ghToken() { return s("gh_token", ""); }
 
     public String aiBase() { return s("ai_base", ""); }

@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
                 new int[]{0xFFEAF6FF, Ui.CYAN, Ui.VIOLET}, null, Shader.TileMode.CLAMP));
         root.addView(title);
 
-        TextView sub = Ui.tv(this, "AI Debug Benchmark · 12 关 · 每关 5 次机会", 12, Ui.SUB, false);
+        TextView sub = Ui.tv(this, "AI Debug Benchmark · 13 关 · 每关 5 次机会", 12, Ui.SUB, false);
         sub.setPadding(0, dp(6), 0, 0);
         root.addView(sub);
 
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
 
         // ---------- 统计 ----------
         LinearLayout stats = Ui.row(this);
-        stats.addView(statCard(String.valueOf(st.passedCount()) + "/12", "通关", Ui.CYAN), weight());
+        stats.addView(statCard(String.valueOf(st.passedCount()) + "/" + Levels.COUNT, "通关", Ui.CYAN), weight());
         stats.addView(statCard(String.valueOf(st.totalJudged()), "判题次数", Ui.VIOLET), weight());
         stats.addView(statCard(st.player(), "当前选手", Ui.GREEN), weight());
         root.addView(stats);
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
     private void confirmNewSession() {
         new AlertDialog.Builder(this)
                 .setTitle("开启新一轮评测")
-                .setMessage("12 关的次数和通关状态会清零，历史记录保留。确定？")
+                .setMessage("13 关的次数和通关状态会清零，历史记录保留。确定？")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("开始新一轮", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {

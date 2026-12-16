@@ -53,7 +53,7 @@ public class SettingsActivity extends Activity {
 
         owner = field(gh, "用户名 / 组织", st.ghOwner(), "比如 541889964");
         repo = field(gh, "评测仓库名", st.ghRepo(), "不存在会自动创建（私有）");
-        branch = field(gh, "分支", st.ghBranch(), "main");
+        branch = field(gh, "分支（留空自动用仓库默认分支）", st.ghBranch(), "main");
         token = field(gh, "Personal Access Token", st.ghToken(), "ghp_...");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
@@ -125,7 +125,7 @@ public class SettingsActivity extends Activity {
         other.addView(resetAll, topMargin(8));
         resetAll.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                confirm("重置全部关卡", "12 关的次数和通关状态都会清零。", new Runnable() {
+                confirm("重置全部关卡", "13 关的次数和通关状态都会清零。", new Runnable() {
                     public void run() {
                         st.newSession();
                         toast("已重置");
@@ -136,7 +136,7 @@ public class SettingsActivity extends Activity {
         root.addView(other);
 
         root.addView(Ui.spacer(this, dp(16)));
-        TextView about = Ui.tv(this, "屎山考场 v1.0 · 12 关 · 云端判题\n判题标准：CASE 全 PASS 即通关，每次判题消耗 1 次机会", 10, 0xFF51627C, false);
+        TextView about = Ui.tv(this, "屎山考场 v3.0 · 13 关 · 云端判题\n判题标准：CASE 全 PASS 即通关，每次判题消耗 1 次机会", 10, 0xFF51627C, false);
         about.setLineSpacing(dp(3), 1f);
         root.addView(about);
 

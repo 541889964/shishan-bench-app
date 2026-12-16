@@ -186,7 +186,7 @@ public class LevelActivity extends Activity {
         LinearLayout tools = Ui.row(this);
         TextView paste = Ui.button(this, "粘贴", false);
         TextView clear = Ui.button(this, "清空", false);
-        TextView open = Ui.button(this, "看原题", false);
+        TextView open = Ui.button(this, "看原文件", false);
         tools.addView(paste, w(1f, dp(8)));
         tools.addView(clear, w(1f, dp(8)));
         tools.addView(open, w(1f, 0));
@@ -211,7 +211,7 @@ public class LevelActivity extends Activity {
         });
         open.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                showText("原始题面 · Lv" + lv, Levels.code(LevelActivity.this, lv), "Lv" + lv + "_Bench.java");
+                showText("原始文件 · Lv" + lv, Levels.code(LevelActivity.this, lv), "Lv" + lv + "_Bench.java");
             }
         });
 

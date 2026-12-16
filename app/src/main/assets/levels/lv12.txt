@@ -1,90 +1,209 @@
-/**
- * Lv12 订单报表 —— 四个坑一起踩
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+
+/*
+ * ================================================================================
+ *  运营报表 · 订单汇总  OrderReportService
+ *  （2013 年 Excel VBA → 2015 年 Java → 2018 年换过一拨人 → 2021 年又换过一拨人）
  *
- * 规则（build(items, pageSize)）：
- *   items[i] = { 单价(分), 数量 }，允许空数组，允许总金额超过 21 亿分。
- *   totalFen  = Σ(单价 × 数量)，必须精确，不能溢出。
- *   avgUnitFen= 总金额 ÷ 总件数，四舍五入到分（HALF_UP）；件数为 0 时取 0。
- *   pages     = ceil(总件数 / pageSize)，件数为 0 时取 0。
- *   vip       = totalFen >= 100000000（满 100 万元）。
- *   输出格式：totalFen|avgUnitFen|pages|vip
+ *  老板在周会上把报表摔了，运营总监连夜发来一封邮件（节选）：
+ *     「订单报表每个数字都是错的：总金额能变成负数（周二那次），客单价永远少几分，
+ *       页数总比实际少一页，满 500 元的大额单永远少算一单，已取消的单子还混在大额单里！
+ *       口径：已取消（status=9）的订单不参与任何统计；
+ *             总金额 = 剩余订单金额之和（分，long）；
+ *             客单价 = 总金额 / 订单数，四舍五入到分（半分进一），没有订单记 0；
+ *             页数 = ceil(订单数 / pageSize)，没有订单记 0；
+ *             大额单 = 金额 >= 50000 分的有效订单数量。」
  *
- * 现象：大客户报表金额变成负数，页数少一页，达标客户没打上 VIP 标。
+ *  要干的活：
+ *    只改本文件，类名 Bench 不许动；main 里是回归脚本，一字别改（期望值也别改）。
+ *    不改依赖、不拆文件、不硬编码特判。修完把完整文件发回来。
+ * ================================================================================
  */
 public class Bench {
 
-    static class Rep {
-        long totalFen;
-        long avgUnitFen;
-        int pages;
-        boolean vip;
+    static class Order {
+        String id;
+        long amountFen;
+        int status; // 1 已支付 / 2 已退款 / 9 已取消
 
-        public String toString() {
-            return totalFen + "|" + avgUnitFen + "|" + pages + "|" + vip;
+        Order(String id, long amountFen, int status) {
+            this.id = id;
+            this.amountFen = amountFen;
+            this.status = status;
         }
     }
 
-    static Rep build(int[][] items, int pageSize) {
-        int total = 0;
-        int count = 0;
-        for (int i = 0; i < items.length; i++) {
-            total += items[i][0] * items[i][1];
-            count += items[i][1];
+    // ---------------------------------------------------------------- 2015 年老报表（还留着，方便回滚）
+    static class ReportLegacy {
+
+        static String build(List<Order> orders, int pageSize) {
+            int total = 0;
+            int cnt = 0;
+            for (int i = 0; i < orders.size(); i++) {
+                Order o = orders.get(i);
+                if (o.status == 9) {
+                    continue;
+                }
+                total += o.amountFen;
+                cnt++;
+            }
+            int avg = cnt == 0 ? 0 : total / cnt;
+            int pages = cnt / pageSize;
+            int big = 0;
+            for (int i = 0; i < orders.size(); i++) {
+                if (orders.get(i).amountFen > 50000) {
+                    big++;
+                }
+            }
+            return "total=" + total + ";avg=" + avg + ";pages=" + pages + ";big=" + big + ";cnt=" + cnt;
         }
-        Rep r = new Rep();
-        r.totalFen = total;
-        r.avgUnitFen = count == 0 ? 0 : total / count;
-        r.pages = count == 0 ? 0 : count / pageSize;
-        r.vip = total > 100000000;
-        return r;
     }
 
-    static int _ok = 0, _n = 0;
+    // ---------------------------------------------------------------- 2021 年「重构」后的核心（和上面一模一样，别问）
+    static class ReportCore {
 
-    interface C { Object get() throws Throwable; }
+        static String build(List<Order> orders, int pageSize) {
+            if (orders == null) {
+                orders = new ArrayList<Order>();
+            }
+            if (pageSize <= 0) {
+                pageSize = 10;
+            }
+            // 第一遍：算总金额、订单数
+            int total = 0;
+            int cnt = 0;
+            for (Order o : orders) {
+                if (o.status == 9) {
+                    continue;
+                }
+                total += o.amountFen; // 2018 年有人说过要改 long，一直没排期
+                cnt++;
+            }
 
-    static void chk(String name, Object exp, C c) {
-        _n++;
-        Object act;
-        boolean p;
+            // 第二遍：客单价（分）
+            int avg = 0;
+            if (cnt > 0) {
+                avg = total / cnt;
+            }
+
+            // 第三遍：页数
+            int pages = cnt / pageSize;
+
+            // 第四遍：大额单（2020 年新加的需求，当时赶上线）
+            int big = 0;
+            for (Order o : orders) {
+                if (o.amountFen > 50000) {
+                    big++;
+                }
+            }
+
+            // 第五遍：拼字符串（2013 年 VBA 的 & 拼法翻译过来的）
+            String s = "total=" + total + ";avg=" + avg + ";pages=" + pages + ";big=" + big + ";cnt=" + cnt;
+            return s;
+        }
+    }
+
+    // ---------------------------------------------------------------- 对外接口
+    static class OrderReportService {
+
+        static String gen(List<Order> orders, int pageSize) {
+            // 2022 年做过一版新报表，没上线，留着 Feature Flag
+            boolean useNew = false;
+            if (useNew) {
+                return ReportLegacy.build(orders, pageSize);
+            }
+            return ReportCore.build(orders, pageSize);
+        }
+    }
+
+    // ================================================================ 回归脚本（不要动）
+    static int passed = 0;
+    static int failed = 0;
+
+    static void check(int no, String name, boolean ok, String expected, String actual) {
+        if (ok) {
+            passed++;
+            System.out.println("CASE " + no + " PASS");
+        } else {
+            failed++;
+            System.out.println("CASE " + no + " FAIL");
+            System.out.println("[FAIL] Case " + no + " - " + name + " expected=" + expected + " actual=" + actual);
+        }
+    }
+
+    static Order o(long amount, int status) {
+        return new Order("x", amount, status);
+    }
+
+    static List<Order> list(Order... arr) {
+        List<Order> out = new ArrayList<Order>();
+        for (int i = 0; i < arr.length; i++) {
+            out.add(arr[i]);
+        }
+        return out;
+    }
+
+    static void caseReport(int no, String name, List<Order> orders, int pageSize, String expected) {
         try {
-            act = c.get();
-            p = String.valueOf(exp).equals(String.valueOf(act));
+            String got = OrderReportService.gen(orders, pageSize);
+            check(no, name, expected.equals(got), expected, got);
         } catch (Throwable t) {
-            act = "EX:" + t.getClass().getSimpleName();
-            p = false;
+            failed++;
+            System.out.println("CASE " + no + " FAIL");
+            System.out.println("[FAIL] Case " + no + " - " + name + " expected=" + expected + " threw=" + t.getClass().getSimpleName());
         }
-        if (p) _ok++;
-        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
-        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
-        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
     }
 
     public static void main(String[] args) {
-        chk("小单", "3597|1199|1|false", new C() {
-            public Object get() { return build(new int[][]{{1599, 2}, {399, 1}}, 10); }
-        });
-        chk("大额溢出", "2400000000|2000000|240|true", new C() {
-            public Object get() { return build(new int[][]{{2000000, 1200}}, 5); }
-        });
-        chk("平均四舍五入", "302|101|1|false", new C() {
-            public Object get() { return build(new int[][]{{100, 1}, {101, 2}}, 10); }
-        });
-        chk("页数进位", "1000|100|4|false", new C() {
-            public Object get() { return build(new int[][]{{100, 10}}, 3); }
-        });
-        chk("刚好 100 万", "100000000|100000000|1|true", new C() {
-            public Object get() { return build(new int[][]{{100000000, 1}}, 10); }
-        });
-        chk("空单", "0|0|0|false", new C() {
-            public Object get() { return build(new int[][]{}, 10); }
-        });
-        chk("半分成整数", "5|3|1|false", new C() {
-            public Object get() { return build(new int[][]{{3, 1}, {2, 1}}, 10); }
-        });
+        caseReport(1, "small", list(o(10000, 1), o(60000, 1), o(49999, 1)), 2,
+                "total=119999;avg=40000;pages=2;big=1;cnt=3");
 
-        System.out.println();
-        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
-        if (_ok != _n) System.exit(1);
+        caseReport(2, "exact 50000", list(o(50000, 1)), 10,
+                "total=50000;avg=50000;pages=1;big=1;cnt=1");
+
+        caseReport(3, "cancelled excluded", list(o(60000, 9), o(10000, 1), o(70000, 1)), 5,
+                "total=80000;avg=40000;pages=1;big=1;cnt=2");
+
+        List<Order> five = new ArrayList<Order>();
+        for (int i = 0; i < 5; i++) {
+            five.add(o(1000, 1));
+        }
+        caseReport(4, "exact pages", five, 2,
+                "total=5000;avg=1000;pages=3;big=0;cnt=5");
+
+        caseReport(5, "avg half up", list(o(1, 1), o(2, 1)), 5,
+                "total=3;avg=2;pages=1;big=0;cnt=2");
+
+        caseReport(6, "avg round down", list(o(1, 1), o(1, 1), o(2, 1)), 2,
+                "total=4;avg=1;pages=2;big=0;cnt=3");
+
+        List<Order> huge = new ArrayList<Order>();
+        for (int i = 0; i < 30; i++) {
+            huge.add(o(99999999L, 1));
+        }
+        caseReport(7, "int overflow", huge, 7,
+                "total=2999999970;avg=99999999;pages=5;big=30;cnt=30");
+
+        caseReport(8, "empty", list(), 10,
+                "total=0;avg=0;pages=0;big=0;cnt=0");
+
+        List<Order> mixed = new ArrayList<Order>();
+        for (int i = 0; i < 10; i++) {
+            mixed.add(o(40000, 1));
+        }
+        mixed.add(o(50000, 1));
+        caseReport(9, "mixed", mixed, 4,
+                "total=450000;avg=40909;pages=3;big=1;cnt=11");
+
+        caseReport(10, "avg half exactly", list(o(100000001L, 1), o(0, 1)), 5,
+                "total=100000001;avg=50000001;pages=1;big=1;cnt=2");
+
+        System.out.println("SUMMARY " + (failed == 0 ? "PASS" : "FAIL") + " " + passed + "/" + (passed + failed));
+        if (failed > 0) {
+            System.exit(1);
+        }
     }
 }

@@ -77,7 +77,6 @@ public final class Gh {
                     Store st = Store.get(app);
                     String owner = st.ghOwner().trim();
                     String repo = st.ghRepo().trim();
-                    String branch = st.ghBranch().trim();
                     String token = st.ghToken().trim();
                     if (token.length() == 0) {
                         cb.fail("还没配置 GitHub Token，去「设置」里填");
@@ -87,9 +86,7 @@ public final class Gh {
                         cb.fail("还没配置 GitHub 用户名，去「设置」里填");
                         return;
                     }
-                    if (branch.length() == 0) branch = "main";
-
-                    ensureRepo(owner, repo, token);
+                    String branch = ensureRepo(owner, repo, token);
                     ensureWorkflow(owner, repo, branch, token);
 
                     String sha = getSha(owner, repo, branch, token, "submission/Bench.java");
@@ -265,10 +262,12 @@ public final class Gh {
         return s;
     }
 
-    private static void ensureRepo(String owner, String repo, String token) throws Exception {
+    private static String ensureRepo(String owner, String repo, String token) throws Exception {
         try {
-            get("/repos/" + owner + "/" + repo, token);
-            return;
+            String s = get("/repos/" + owner + "/" + repo, token);
+            JSONObject o = new JSONObject(s);
+            String d = o.optString("default_branch", "main");
+            return d.length() == 0 ? "main" : d;
         } catch (ApiEx e) {
             if (e.code != 404) throw e;
         }
@@ -277,8 +276,10 @@ public final class Gh {
         b.put("private", true);
         b.put("auto_init", true);
         b.put("description", "屎山考场 · 云编译判题仓库");
-        api("POST", "/user/repos", token, b);
+        String created = api("POST", "/user/repos", token, b);
         Thread.sleep(2500L);
+        String d = new JSONObject(created).optString("default_branch", "main");
+        return d.length() == 0 ? "main" : d;
     }
 
     private static void ensureWorkflow(String owner, String repo, String branch, String token) throws Exception {
@@ -294,7 +295,8 @@ public final class Gh {
         b.put("content", Base64.encodeToString(workflowYaml().getBytes("UTF-8"), Base64.NO_WRAP));
         b.put("branch", branch);
         api("PUT", "/repos/" + owner + "/" + repo + "/contents/" + path, token, b);
-        Thread.sleep(1500L);
+        // 新建的 workflow 需要一点时间被 Actions 注册，避免第一次提交跑不起来
+        Thread.sleep(5000L);
     }
 
     private static String getSha(String owner, String repo, String branch, String token, String path) throws Exception {
@@ -377,14 +379,12 @@ public final class Gh {
                     Store st = Store.get(app);
                     String owner = st.ghOwner().trim();
                     String repo = st.ghRepo().trim();
-                    String branch = st.ghBranch().trim();
                     String token = st.ghToken().trim();
                     if (token.length() == 0 || owner.length() == 0) {
                         cb.fail("先填用户名和 Token");
                         return;
                     }
-                    if (branch.length() == 0) branch = "main";
-                    ensureRepo(owner, repo, token);
+                    String branch = ensureRepo(owner, repo, token);
                     ensureWorkflow(owner, repo, branch, token);
                     Result r = new Result();
                     r.total = 1;

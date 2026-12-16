@@ -41,7 +41,7 @@ public class HistoryActivity extends Activity {
         root.addView(bar);
 
         List<Store.Rec> all = st.records();
-        TextView sum = Ui.tv(this, "共 " + all.size() + " 次判题 · 通关 " + st.passedCount() + "/12", 11, Ui.SUB, false);
+        TextView sum = Ui.tv(this, "共 " + all.size() + " 次判题 · 通关 " + st.passedCount() + "/" + Levels.COUNT, 11, Ui.SUB, false);
         sum.setPadding(0, dp(6), 0, dp(10));
         root.addView(sum);
 
