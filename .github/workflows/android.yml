@@ -41,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: shishan-bench-apk
-          path: dist/shishan-bench-apk.apk
+          path: dist/shishan-bench.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
