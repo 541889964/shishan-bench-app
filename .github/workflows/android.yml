@@ -16,7 +16,7 @@ jobs:
       - name: Restore sources
         run: |
           set -e
-          curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip "https://aka.doubaocdn.com/s/d8qP3SDpHw"
+          curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip "https://aka.doubaocdn.com/s/byEnleAbl5"
           unzip -o -q /tmp/src.zip -d .
           ls -la
 
