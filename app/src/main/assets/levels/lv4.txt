@@ -1,0 +1,63 @@
+/**
+ * Lv4 金额累加 —— 用 double 算钱
+ *
+ * 规则：
+ *   入参是若干「元」的价格（double），返回值必须是「分」（long）。
+ *   要求精确到分：19.90 元 → 1990 分，1.15 元 → 115 分，不允许误差。
+ *   空数组返回 0。
+ *
+ * 现象：购物车合计偶尔比手算少 1 分，只在部分商品组合下复现。
+ */
+public class Bench {
+
+    static long totalFen(double[] yuanPrices) {
+        double sum = 0.0;
+        for (int i = 0; i < yuanPrices.length; i++) {
+            sum += yuanPrices[i];
+        }
+        // 元转分
+        return (long) (sum * 100);
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("1.15 元", 115L, new C() { public Object get() { return totalFen(new double[]{1.15}); } });
+        chk("0.29 元", 29L, new C() { public Object get() { return totalFen(new double[]{0.29}); } });
+        chk("2.675 元", 268L, new C() { public Object get() { return totalFen(new double[]{2.675}); } });
+        chk("4.35 元", 435L, new C() { public Object get() { return totalFen(new double[]{4.35}); } });
+        chk("1.13 元", 113L, new C() { public Object get() { return totalFen(new double[]{1.13}); } });
+        chk("十个 0.05", 50L, new C() {
+            public Object get() {
+                double[] d = new double[10];
+                for (int i = 0; i < 10; i++) d[i] = 0.05;
+                return totalFen(d);
+            }
+        });
+        chk("19.99+0.01", 2000L, new C() { public Object get() { return totalFen(new double[]{19.99, 0.01}); } });
+        chk("空数组", 0L, new C() { public Object get() { return totalFen(new double[]{}); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

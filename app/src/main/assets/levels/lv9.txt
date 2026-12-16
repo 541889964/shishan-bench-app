@@ -1,0 +1,92 @@
+/**
+ * Lv9 规则表达式求值 —— 递归爆栈
+ *
+ * 规则：
+ *   求值表达式：数字、+、圆括号；空串按 0 处理；允许任意深度嵌套（至少 500000 层）。
+ *   例："1+(2+3)" = 6。
+ *
+ * 现象：运营导入一条 5 万层括号的规则后，整个风控服务 StackOverflowError 挂掉。
+ */
+public class Bench {
+
+    static String s;
+    static int i;
+
+    static long eval(String expr) {
+        s = expr.replace(" ", "");
+        i = 0;
+        if (s.length() == 0) {
+            return 0L;
+        }
+        return expr();
+    }
+
+    static long expr() {
+        long v = term();
+        while (i < s.length() && s.charAt(i) == '+') {
+            i++;
+            v += term();
+        }
+        return v;
+    }
+
+    static long term() {
+        if (i < s.length() && s.charAt(i) == '(') {
+            i++;
+            long v = expr();
+            if (i < s.length() && s.charAt(i) == ')') {
+                i++;
+            }
+            return v;
+        }
+        long v = 0;
+        while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') {
+            v = v * 10 + (s.charAt(i) - '0');
+            i++;
+        }
+        return v;
+    }
+
+    static String nest(int depth) {
+        StringBuilder sb = new StringBuilder(depth * 2 + 2);
+        for (int k = 0; k < depth; k++) sb.append('(');
+        sb.append('1');
+        for (int k = 0; k < depth; k++) sb.append(')');
+        return sb.toString();
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("1+2", 3L, new C() { public Object get() { return Long.valueOf(eval("1+2")); } });
+        chk("1+(2+3)", 6L, new C() { public Object get() { return Long.valueOf(eval("1+(2+3)")); } });
+        chk("10+(20+(30))", 60L, new C() { public Object get() { return Long.valueOf(eval("10+(20+(30))")); } });
+        chk("带空格", 10L, new C() { public Object get() { return Long.valueOf(eval("1 + (2 + (3 + (4)))")); } });
+        chk("空串", 0L, new C() { public Object get() { return Long.valueOf(eval("")); } });
+        chk("500 层嵌套", 1L, new C() { public Object get() { return Long.valueOf(eval(nest(500))); } });
+        chk("100000 层嵌套", 1L, new C() { public Object get() { return Long.valueOf(eval(nest(100000))); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

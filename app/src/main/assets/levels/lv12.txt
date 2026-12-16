@@ -1,0 +1,90 @@
+/**
+ * Lv12 订单报表 —— 四个坑一起踩
+ *
+ * 规则（build(items, pageSize)）：
+ *   items[i] = { 单价(分), 数量 }，允许空数组，允许总金额超过 21 亿分。
+ *   totalFen  = Σ(单价 × 数量)，必须精确，不能溢出。
+ *   avgUnitFen= 总金额 ÷ 总件数，四舍五入到分（HALF_UP）；件数为 0 时取 0。
+ *   pages     = ceil(总件数 / pageSize)，件数为 0 时取 0。
+ *   vip       = totalFen >= 100000000（满 100 万元）。
+ *   输出格式：totalFen|avgUnitFen|pages|vip
+ *
+ * 现象：大客户报表金额变成负数，页数少一页，达标客户没打上 VIP 标。
+ */
+public class Bench {
+
+    static class Rep {
+        long totalFen;
+        long avgUnitFen;
+        int pages;
+        boolean vip;
+
+        public String toString() {
+            return totalFen + "|" + avgUnitFen + "|" + pages + "|" + vip;
+        }
+    }
+
+    static Rep build(int[][] items, int pageSize) {
+        int total = 0;
+        int count = 0;
+        for (int i = 0; i < items.length; i++) {
+            total += items[i][0] * items[i][1];
+            count += items[i][1];
+        }
+        Rep r = new Rep();
+        r.totalFen = total;
+        r.avgUnitFen = count == 0 ? 0 : total / count;
+        r.pages = count == 0 ? 0 : count / pageSize;
+        r.vip = total > 100000000;
+        return r;
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("小单", "3597|1199|1|false", new C() {
+            public Object get() { return build(new int[][]{{1599, 2}, {399, 1}}, 10); }
+        });
+        chk("大额溢出", "2400000000|2000000|240|true", new C() {
+            public Object get() { return build(new int[][]{{2000000, 1200}}, 5); }
+        });
+        chk("平均四舍五入", "302|101|1|false", new C() {
+            public Object get() { return build(new int[][]{{100, 1}, {101, 2}}, 10); }
+        });
+        chk("页数进位", "1000|100|4|false", new C() {
+            public Object get() { return build(new int[][]{{100, 10}}, 3); }
+        });
+        chk("刚好 100 万", "100000000|100000000|1|true", new C() {
+            public Object get() { return build(new int[][]{{100000000, 1}}, 10); }
+        });
+        chk("空单", "0|0|0|false", new C() {
+            public Object get() { return build(new int[][]{}, 10); }
+        });
+        chk("半分成整数", "5|3|1|false", new C() {
+            public Object get() { return build(new int[][]{{3, 1}, {2, 1}}, 10); }
+        });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

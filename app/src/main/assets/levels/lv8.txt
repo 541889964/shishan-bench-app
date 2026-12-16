@@ -1,0 +1,113 @@
+/**
+ * Lv8 余额互转 —— 锁顺序导致死锁
+ *
+ * 规则：
+ *   transfer(from, to, amt) 在同一次调用里把 amt 从 from 转到 to：
+ *     余额不足返回 false 且两边都不变；成功返回 true。
+ *   两个账户互相转账（A→B 与 B→A）并发执行时不能死锁，且总金额守恒。
+ *
+ * 现象：大促期间偶发「提现转圈」，重启才好；线程栈显示两个线程各持一把锁。
+ */
+import java.util.concurrent.CountDownLatch;
+
+public class Bench {
+
+    static class Acc {
+        final int id;
+        long balance;
+
+        Acc(int id, long balance) {
+            this.id = id;
+            this.balance = balance;
+        }
+    }
+
+    static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
+    static boolean transfer(Acc from, Acc to, long amt) {
+        synchronized (from) {
+            sleep(30); // 模拟校验账户状态
+            synchronized (to) {
+                if (from.balance < amt) {
+                    return false;
+                }
+                from.balance -= amt;
+                to.balance += amt;
+                return true;
+            }
+        }
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("单线程正常转账", Boolean.TRUE, new C() {
+            public Object get() {
+                Acc a = new Acc(1, 1000), b = new Acc(2, 200);
+                return Boolean.valueOf(transfer(a, b, 300) && a.balance == 700 && b.balance == 500);
+            }
+        });
+        chk("余额不足不扣款", Boolean.FALSE, new C() {
+            public Object get() {
+                Acc a = new Acc(1, 100), b = new Acc(2, 100);
+                boolean r = transfer(a, b, 500);
+                return Boolean.valueOf(r || a.balance != 100 || b.balance != 100);
+            }
+        });
+
+        final Acc x = new Acc(11, 1000);
+        final Acc y = new Acc(22, 1000);
+        final CountDownLatch go = new CountDownLatch(1);
+        Thread t1 = new Thread(new Runnable() {
+            public void run() {
+                try { go.await(); } catch (InterruptedException e) { return; }
+                transfer(x, y, 100);
+            }
+        });
+        Thread t2 = new Thread(new Runnable() {
+            public void run() {
+                try { go.await(); } catch (InterruptedException e) { return; }
+                transfer(y, x, 50);
+            }
+        });
+        t1.setDaemon(true);
+        t2.setDaemon(true);
+        t1.start();
+        t2.start();
+        go.countDown();
+        try { t1.join(1500); } catch (InterruptedException e) { }
+        try { t2.join(1500); } catch (InterruptedException e) { }
+        final boolean dead = t1.isAlive() || t2.isAlive();
+
+        chk("并发互转不死锁", Boolean.FALSE, new C() { public Object get() { return Boolean.valueOf(dead); } });
+        chk("A 余额", 950L, new C() { public Object get() { return Long.valueOf(x.balance); } });
+        chk("B 余额", 1050L, new C() { public Object get() { return Long.valueOf(y.balance); } });
+        chk("总额守恒", 2000L, new C() { public Object get() { return Long.valueOf(x.balance + y.balance); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        System.out.println("（若死锁，进程靠守护线程退出）");
+        if (_ok != _n) System.exit(1);
+    }
+}

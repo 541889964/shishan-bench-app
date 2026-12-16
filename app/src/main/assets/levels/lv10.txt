@@ -1,0 +1,101 @@
+/**
+ * Lv10 商品去重 —— equals / hashCode 缺失
+ *
+ * 规则：
+ *   dedupe(list) 按 (sku, color) 去重，保留第一次出现的顺序，返回新列表。
+ *   Item 的相等性只看 sku 和 color 两个字段。
+ *   输出按 "sku|color" 用逗号连接，空结果为 ""。
+ *
+ * 现象：活动页同一个 SKU 重复展示了 4 次，改了三版都没修好。
+ */
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public class Bench {
+
+    static class Item {
+        final int sku;
+        final String color;
+
+        Item(int sku, String color) {
+            this.sku = sku;
+            this.color = color;
+        }
+
+        public String toString() {
+            return sku + "|" + color;
+        }
+    }
+
+    static List<Item> dedupe(List<Item> in) {
+        Set<Item> set = new HashSet<Item>();
+        for (Item it : in) {
+            set.add(it);
+        }
+        return new ArrayList<Item>(set);
+    }
+
+    static String join(List<Item> list) {
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < list.size(); k++) {
+            if (k > 0) sb.append(',');
+            sb.append(list.get(k).toString());
+        }
+        return sb.toString();
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    static List<Item> of(int[] skus, String[] colors) {
+        List<Item> l = new ArrayList<Item>();
+        for (int i = 0; i < skus.length; i++) l.add(new Item(skus[i], colors[i]));
+        return l;
+    }
+
+    public static void main(String[] args) {
+        chk("含重复", "1|红,2|蓝,3|绿", new C() {
+            public Object get() {
+                return join(dedupe(of(new int[]{1, 2, 1, 3}, new String[]{"红", "蓝", "红", "绿"})));
+            }
+        });
+        chk("完全重复", "1|红", new C() {
+            public Object get() { return join(dedupe(of(new int[]{1, 1}, new String[]{"红", "红"}))); }
+        });
+        chk("顺序保持", "5|黑,6|白,7|灰", new C() {
+            public Object get() {
+                return join(dedupe(of(new int[]{5, 6, 5, 6, 7}, new String[]{"黑", "白", "黑", "白", "灰"})));
+            }
+        });
+        chk("颜色不同视为不同商品", "1|红,1|蓝", new C() {
+            public Object get() { return join(dedupe(of(new int[]{1, 1}, new String[]{"红", "蓝"}))); }
+        });
+        chk("空列表", "", new C() {
+            public Object get() { return join(dedupe(new ArrayList<Item>())); }
+        });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

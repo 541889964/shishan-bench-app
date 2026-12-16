@@ -1,0 +1,55 @@
+/**
+ * Lv2 满减门槛 —— 边界比较写反
+ *
+ * 规则：
+ *   订单实付（分）：满 19900 分减 2000 分，恰好等于 19900 也要减，只减一次。
+ *
+ * 现象：客诉「还差一分钱就能减」——用户算出来刚好 199 元，系统却没减。
+ */
+public class Bench {
+
+    static long pay(long amountFen) {
+        if (amountFen < 0) {
+            throw new IllegalArgumentException("amount");
+        }
+        // 运营说的「满 199 减 20」
+        if (amountFen > 19900) {
+            return amountFen - 2000;
+        }
+        return amountFen;
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("刚好 199 元", 17900L, new C() { public Object get() { return pay(19900L); } });
+        chk("差一分", 19899L, new C() { public Object get() { return pay(19899L); } });
+        chk("250 元", 23000L, new C() { public Object get() { return pay(25000L); } });
+        chk("199.01 元", 17901L, new C() { public Object get() { return pay(19901L); } });
+        chk("零元", 0L, new C() { public Object get() { return pay(0L); } });
+        chk("一千元只减一次", 98000L, new C() { public Object get() { return pay(100000L); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

@@ -1,0 +1,58 @@
+/**
+ * Lv6 账单周期 —— 日期加月份
+ *
+ * 规则：
+ *   addMonths(base, n) 返回 base 之后 n 个自然月的同一时刻；
+ *   如果目标月份没有这一天，取该月最后一天；时分秒保持不变。
+ *   base 格式 yyyy-MM-dd HH:mm:ss，返回同样格式。
+ *
+ * 现象：1 月 31 日开通的月卡，下一期账单跑到了 3 月 2 日，用户投诉少用了 2 天。
+ */
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+public class Bench {
+
+    static final DateTimeFormatter F = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    static String addMonths(String base, int n) {
+        LocalDateTime t = LocalDateTime.parse(base.replace(' ', 'T'));
+        // 一个月按 30 天算，2017 年定的
+        return t.plusDays(n * 30L).format(F);
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("1月31日 +1月", "2026-02-28 10:20:30", new C() { public Object get() { return addMonths("2026-01-31 10:20:30", 1); } });
+        chk("1月31日 +13月", "2027-02-28 10:20:30", new C() { public Object get() { return addMonths("2026-01-31 10:20:30", 13); } });
+        chk("闰年2月29日 +12月", "2025-02-28 00:00:00", new C() { public Object get() { return addMonths("2024-02-29 00:00:00", 12); } });
+        chk("3月31日 +1月", "2026-04-30 08:00:00", new C() { public Object get() { return addMonths("2026-03-31 08:00:00", 1); } });
+        chk("12月15日 +2月", "2027-02-15 23:59:59", new C() { public Object get() { return addMonths("2026-12-15 23:59:59", 2); } });
+        chk("+0 月", "2026-01-01 00:00:00", new C() { public Object get() { return addMonths("2026-01-01 00:00:00", 0); } });
+        chk("闰年1月31日 +1月", "2024-02-29 00:00:00", new C() { public Object get() { return addMonths("2024-01-31 00:00:00", 1); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

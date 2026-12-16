@@ -1,0 +1,70 @@
+/**
+ * Lv1 分页页码 —— 差一错误
+ *
+ * 规则：
+ *   pages(total, size) = ceil(total / size)，size 必须 > 0；total = 0 时返回 0。
+ *   slice(list, page, size) 返回第 page 页（从 1 开始）的数据，越界返回空列表。
+ *
+ * 现象：列表最后一页永远刷不出来，日志里页码对了但数据是空的。
+ */
+import java.util.ArrayList;
+import java.util.List;
+
+public class Bench {
+
+    static int pages(int total, int size) {
+        if (size <= 0) {
+            throw new IllegalArgumentException("size must > 0");
+        }
+        // 2016 年的写法，一直没人动过
+        return total / size;
+    }
+
+    static <T> List<T> slice(List<T> all, int page, int size) {
+        int from = (page - 1) * size;
+        if (from >= all.size()) {
+            return new ArrayList<T>();
+        }
+        int to = Math.min(from + size, all.size());
+        return new ArrayList<T>(all.subList(from, to));
+    }
+
+    // ---------------- 以下别动 ----------------
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        final List<Integer> data = new ArrayList<Integer>();
+        for (int i = 1; i <= 25; i++) data.add(i);
+
+        chk("25 条 10 一页", 3, new C() { public Object get() { return pages(25, 10); } });
+        chk("20 条 10 一页", 2, new C() { public Object get() { return pages(20, 10); } });
+        chk("1 条 10 一页", 1, new C() { public Object get() { return pages(1, 10); } });
+        chk("0 条", 0, new C() { public Object get() { return pages(0, 10); } });
+        chk("100 条 7 一页", 15, new C() { public Object get() { return pages(100, 7); } });
+        chk("第 3 页数据", "[21, 22, 23, 24, 25]", new C() { public Object get() { return slice(data, 3, 10); } });
+        chk("越界页", "[]", new C() { public Object get() { return slice(data, 9, 10); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

@@ -1,0 +1,76 @@
+/**
+ * Lv5 运费缓存 —— 缓存 key 串味
+ *
+ * 规则：
+ *   运费(分) = 店铺基础运费 + 偏远附加 500（用户地区为 XJ / XZ 时加收）。
+ *   基础运费表：
+ *     店铺 1 → 900   店铺 2 → 300   店铺 3 → 600
+ *     店铺 12 → 400  店铺 23 → 700  店铺 31 → 450
+ *   同一个 (用户, 店铺) 组合永远返回同一个值。
+ *
+ * 现象：整批回归跑的时候，某个用户的运费少了 600；单独跑这一单又是对的。
+ */
+import java.util.HashMap;
+import java.util.Map;
+
+public class Bench {
+
+    static final Map<Integer, Integer> BASE = new HashMap<Integer, Integer>();
+
+    static {
+        BASE.put(1, 900);
+        BASE.put(2, 300);
+        BASE.put(3, 600);
+        BASE.put(12, 400);
+        BASE.put(23, 700);
+        BASE.put(31, 450);
+    }
+
+    // 2019-04-22 小李：用户和店铺拼 key 存一个 Map，省内存
+    static final Map<String, Integer> CACHE = new HashMap<String, Integer>();
+
+    static int fee(int uid, int shopId, boolean remote) {
+        String k = String.valueOf(uid) + String.valueOf(shopId);
+        Integer v = CACHE.get(k);
+        if (v == null) {
+            v = Integer.valueOf(BASE.get(shopId) + (remote ? 500 : 0));
+            CACHE.put(k, v);
+        }
+        return v.intValue();
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("用户12/店铺3/非偏远", 600, new C() { public Object get() { return fee(12, 3, false); } });
+        chk("用户1/店铺23/偏远", 1200, new C() { public Object get() { return fee(1, 23, true); } });
+        chk("用户123/店铺1/非偏远", 900, new C() { public Object get() { return fee(123, 1, false); } });
+        chk("用户12/店铺31/偏远", 950, new C() { public Object get() { return fee(12, 31, true); } });
+        chk("用户1/店铺2/非偏远", 300, new C() { public Object get() { return fee(1, 2, false); } });
+        chk("用户2/店铺3/非偏远", 600, new C() { public Object get() { return fee(2, 3, false); } });
+        chk("用户1/店铺23/偏远（重查）", 1200, new C() { public Object get() { return fee(1, 23, true); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

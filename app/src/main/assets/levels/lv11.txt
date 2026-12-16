@@ -1,0 +1,78 @@
+/**
+ * Lv11 报文解析 —— 正则贪婪与漏字符
+ *
+ * 规则：
+ *   values(text)：提取所有 key=value 中的 value，多组之间用分号分隔，value 里不会出现分号。
+ *   prices(text)：提取所有 ¥ 后面的金额，金额可能没有小数，也可能有 1~2 位小数，
+ *                 必须原样保留小数位（¥12.30 → 12.30，¥7 → 7）。
+ *
+ * 现象：解析出来的配置只有最后一段；金额 12.30 被存成了 12.3，对账全乱。
+ */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class Bench {
+
+    static List<String> values(String text) {
+        List<String> out = new ArrayList<String>();
+        Matcher m = Pattern.compile("(\\w+)=(.*)").matcher(text);
+        while (m.find()) {
+            out.add(m.group(2));
+        }
+        return out;
+    }
+
+    static List<String> prices(String text) {
+        List<String> out = new ArrayList<String>();
+        Matcher m = Pattern.compile("¥(\\d+\\.\\d)").matcher(text);
+        while (m.find()) {
+            out.add(m.group(1));
+        }
+        return out;
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("三段配置", "[1, 22, 333]", new C() {
+            public Object get() { return values("a=1;b=22;c=333"); }
+        });
+        chk("文本值", "[abc, def]", new C() {
+            public Object get() { return values("x=abc;y=def"); }
+        });
+        chk("多个金额", "[12.30, 5.00, 100.5]", new C() {
+            public Object get() { return prices("¥12.30, ¥5.00, ¥100.5"); }
+        });
+        chk("无小数", "[7]", new C() {
+            public Object get() { return prices("¥7"); }
+        });
+        chk("两位小数", "[0.05]", new C() {
+            public Object get() { return prices("¥0.05"); }
+        });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}

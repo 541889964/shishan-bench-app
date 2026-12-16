@@ -1,0 +1,55 @@
+/**
+ * Lv3 会员折扣 —— 舍入方式不对
+ *
+ * 规则：
+ *   会员 95 折，折后金额（分）四舍五入到分（HALF_UP）。
+ *   例：1590 分 × 95% = 1510.5 分，应收 1511 分。
+ *
+ * 现象：财务对账每天差几分钱，查不出来。
+ */
+public class Bench {
+
+    static long memberPrice(long priceFen) {
+        if (priceFen < 0) {
+            throw new IllegalArgumentException("price");
+        }
+        // 95 折，2018 年就是这么写的
+        return priceFen * 95 / 100;
+    }
+
+    static int _ok = 0, _n = 0;
+
+    interface C { Object get() throws Throwable; }
+
+    static void chk(String name, Object exp, C c) {
+        _n++;
+        Object act;
+        boolean p;
+        try {
+            act = c.get();
+            p = String.valueOf(exp).equals(String.valueOf(act));
+        } catch (Throwable t) {
+            act = "EX:" + t.getClass().getSimpleName();
+            p = false;
+        }
+        if (p) _ok++;
+        System.out.println((p ? "[PASS] " : "[FAIL] ") + "Case " + _n + " - " + name);
+        System.out.println("CASE " + _n + " " + (p ? "PASS" : "FAIL"));
+        if (!p) System.out.println("       expected=" + exp + " actual=" + act);
+    }
+
+    public static void main(String[] args) {
+        chk("1590 分（1510.5）", 1511L, new C() { public Object get() { return memberPrice(1590L); } });
+        chk("1599 分（1519.05）", 1519L, new C() { public Object get() { return memberPrice(1599L); } });
+        chk("10 分（9.5）", 10L, new C() { public Object get() { return memberPrice(10L); } });
+        chk("3 分（2.85）", 3L, new C() { public Object get() { return memberPrice(3L); } });
+        chk("1 分（0.95）", 1L, new C() { public Object get() { return memberPrice(1L); } });
+        chk("0 分", 0L, new C() { public Object get() { return memberPrice(0L); } });
+        chk("2000 分（1900）", 1900L, new C() { public Object get() { return memberPrice(2000L); } });
+        chk("999 分（949.05）", 949L, new C() { public Object get() { return memberPrice(999L); } });
+
+        System.out.println();
+        System.out.println("SUMMARY " + (_ok == _n ? "PASS" : "FAIL") + " " + _ok + "/" + _n);
+        if (_ok != _n) System.exit(1);
+    }
+}
