@@ -16,13 +16,8 @@ jobs:
       - name: Restore sources
         run: |
           set -e
-          if [ ! -d app/src/main/java ]; then
-            echo "downloading sources"
-            code=$(curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip -w "%{http_code}" "https://aka.doubaocdn.com/s/r3ZO4NWp3B" || true)
-            echo "http=$code size=$(stat -c%s /tmp/src.zip 2>/dev/null || echo 0)"
-            file /tmp/src.zip || true
-            unzip -q /tmp/src.zip -d .
-          fi
+          curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip "https://aka.doubaocdn.com/s/d8qP3SDpHw"
+          unzip -o -q /tmp/src.zip -d .
           ls -la
 
       - uses: actions/setup-java@v4
@@ -58,6 +53,7 @@ jobs:
       - name: Sync sources back
         if: always()
         run: |
+          git rm -r --cached dist >/dev/null 2>&1 || true
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "bench-bot"
             git config user.email "bench-bot@users.noreply.github.com"
