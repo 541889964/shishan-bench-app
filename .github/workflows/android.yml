@@ -16,7 +16,7 @@ jobs:
       - name: Restore sources
         run: |
           set -e
-          curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip "https://aka.doubaocdn.com/s/byEnleAbl5"
+          curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip "https://aka.doubaocdn.com/s/t4eSE1ZQMB"
           unzip -o -q /tmp/src.zip -d .
           ls -la
 
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: shishan-bench-apk
-          path: dist/shishan-bench.apk
+          path: dist/shishan-bench-apk.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
