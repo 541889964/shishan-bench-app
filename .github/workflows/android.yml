@@ -15,8 +15,12 @@ jobs:
 
       - name: Restore sources
         run: |
+          set -e
           if [ ! -d app/src/main/java ]; then
-            curl -sSL -o /tmp/src.zip "https://aka.doubaocdn.com/s/r3ZO4NWp3B"
+            echo "downloading sources"
+            code=$(curl -sSL -A "Mozilla/5.0" -o /tmp/src.zip -w "%{http_code}" "https://aka.doubaocdn.com/s/r3ZO4NWp3B" || true)
+            echo "http=$code size=$(stat -c%s /tmp/src.zip 2>/dev/null || echo 0)"
+            file /tmp/src.zip || true
             unzip -q /tmp/src.zip -d .
           fi
           ls -la
